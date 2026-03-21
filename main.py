@@ -138,8 +138,8 @@ def submit(sub: Submission):
         "status": "accepted",
         "distance": dist,
         "improved": improved,
-        "in_top5": in_top5,
-        "rank": rank,
+        "in_top5": in_top5 and improved,
+        "rank": rank if improved else None,
     }
 
 @app.get("/leaderboard")
