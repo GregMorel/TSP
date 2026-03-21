@@ -378,8 +378,9 @@ async function fetchAndRender() {
       if (!data[c.dataset.instance]) c.remove();
     });
 
-    // Remove placeholder
-    grid.querySelector('.empty')?.remove();
+    // Remove initial "Chargement…" placeholder (only if cards are now present)
+    const placeholder = grid.querySelector('.empty:not(.card .empty)');
+    if (placeholder) placeholder.remove();
 
     document.getElementById('last-update').textContent =
       new Date().toLocaleTimeString('fr-FR');
