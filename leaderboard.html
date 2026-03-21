@@ -255,7 +255,7 @@
 </header>
 
 <main id="grid">
-  <div class="empty" style="grid-column:1/-1">Chargement…</div>
+  <div id="loading-placeholder" style="grid-column:1/-1;...">Chargement…</div>
 </main>
 
 <footer>
@@ -379,8 +379,7 @@ async function fetchAndRender() {
     });
 
     // Remove initial "Chargement…" placeholder (only if cards are now present)
-    const placeholder = grid.querySelector('.empty:not(.card .empty)');
-    if (placeholder) placeholder.remove();
+    document.getElementById('loading-placeholder')?.remove();
 
     document.getElementById('last-update').textContent =
       new Date().toLocaleTimeString('fr-FR');
