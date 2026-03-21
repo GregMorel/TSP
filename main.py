@@ -165,3 +165,11 @@ def clear_leaderboard(x_admin_token: str = Header(...)):
 def leaderboard_page():
     with open("leaderboard.html") as f:
         return f.read()
+
+# ── Debug leaderboard ─────────────────────────────────────────────────────────
+@app.get("/debug/leaderboard")
+def debug_leaderboard(x_admin_token: str = Header(...)):
+    if x_admin_token != ADMIN_TOKEN:
+        raise HTTPException(403, "Token invalide")
+    with open(LEADERBOARD_FILE) as f:
+        return json.load(f)
