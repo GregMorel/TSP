@@ -353,10 +353,6 @@ function renderInstance(iid) {
   // SVG
   const container = document.getElementById("svg-container");
   container.innerHTML = "";
-  if (inst.top5.length === 0 || inst.top5.every(e => !e.tour || e.tour.length === 0)) {
-    container.innerHTML = '<div class="empty-msg">Aucun tour disponible pour cette instance</div>';
-    return;
-  }
   container.appendChild(buildSVG(inst));
 }
 

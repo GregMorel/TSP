@@ -82,12 +82,19 @@ def save_all(data: dict):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 # ── Helpers TSP ───────────────────────────────────────────────────────────────
-def euclidean(a, b) -> float:
-    return math.sqrt((a[0]-b[0])**2 + (a[1]-b[1])**2)
+def haversine(a, b) -> float:
+    """Distance à vol d'oiseau en kilomètres entre deux points (lon, lat) en degrés."""
+    R = 6371.0
+    lon1, lat1 = math.radians(a[0]), math.radians(a[1])
+    lon2, lat2 = math.radians(b[0]), math.radians(b[1])
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    h = math.sin(dlat/2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon/2)**2
+    return R * 2 * math.asin(math.sqrt(h))
 
 def tour_distance(cities, order) -> float:
     n = len(cities)
-    return sum(euclidean(cities[order[i]], cities[order[(i+1) % n]]) for i in range(n))
+    return sum(haversine(cities[order[i]], cities[order[(i+1) % n]]) for i in range(n))
 
 def validate_solution(instance_id: str, order: list) -> tuple[bool, str, float]:
     if instance_id not in INSTANCES:
