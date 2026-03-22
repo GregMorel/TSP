@@ -215,6 +215,16 @@ def list_students(x_admin_token: str = Header(...)):
     students = sorted({e["student_id"] for entries in data.values() for e in entries})
     return {"count": len(students), "students": students}
 
+
+@app.delete("/admin/reset")
+def reset_all(x_admin_token: str = Header(...)):
+    if x_admin_token != ADMIN_TOKEN:
+        raise HTTPException(403, "Token invalide")
+    for f in [LEADERBOARD_FILE, ALL_SUBMISSIONS]:
+        if os.path.exists(f):
+            os.remove(f)
+    return {"status": "reset", "deleted": [LEADERBOARD_FILE, ALL_SUBMISSIONS]}
+
 @app.get("/admin/export")
 def export_excel(x_admin_token: str = Header(...)):
     if x_admin_token != ADMIN_TOKEN:
