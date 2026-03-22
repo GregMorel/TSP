@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSP Challenge — Visualisation</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090d; --surface: #0e1018; --border: #1c2030;
+    --accent: #00f0a0; --text: #dce4f0; --muted: #5a6380;
+    --c1: #ffd700; --c2: #a0c8ff; --c3: #ff8c42;
+    --c4: #c084fc; --c5: #4ade80;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Barlow Condensed', sans-serif; min-height: 100vh; }
+
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: 999; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.07) 2px, rgba(0,0,0,.07) 4px);
+  }
+
+  header {
+    padding: 1.5rem 2rem 1rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pre-title { font-family: 'Share Tech Mono', monospace; font-size:.65rem; letter-spacing:.25em; color:var(--accent); margin-bottom:.2rem; }
+  h1 { font-size: clamp(1.4rem,3vw,2.2rem); font-weight:800; text-transform:uppercase; letter-spacing:-.02em; }
+  h1 span { color: var(--accent); }
+  .back-link { font-family:'Share Tech Mono',monospace; font-size:.75rem; color:var(--muted); text-decoration:none; border:1px solid var(--border); padding:.35rem .75rem; transition: color .2s, border-color .2s; }
+  .back-link:hover { color:var(--accent); border-color:var(--accent); }
+
+  .layout { display: flex; height: calc(100vh - 80px); }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 300px; min-width: 260px; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .instance-list { overflow-y: auto; flex: 1; }
+  .instance-btn {
+    width: 100%; text-align: left; background: none; border: none;
+    border-bottom: 1px solid var(--border);
+    padding: .9rem 1.2rem; cursor: pointer; color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif; font-size: .95rem;
+    transition: background .15s;
+  }
+  .instance-btn:hover { background: rgba(255,255,255,.03); }
+  .instance-btn.active { background: rgba(0,240,160,.07); border-left: 3px solid var(--accent); }
+  .instance-btn .iname { font-weight: 600; display: block; }
+  .instance-btn .imeta { font-size: .75rem; color: var(--muted); font-family: 'Share Tech Mono', monospace; }
+
+  /* ── Legend ── */
+  .legend {
+    border-top: 1px solid var(--border);
+    padding: 1rem 1.2rem;
+  }
+  .legend-title { font-size: .7rem; letter-spacing: .15em; color: var(--muted); text-transform: uppercase; margin-bottom: .6rem; }
+  .legend-item {
+    display: flex; align-items: center; gap: .6rem;
+    padding: .3rem .4rem; cursor: pointer; border-radius: 2px;
+    transition: background .15s; user-select: none;
+    font-size: .9rem; font-weight: 600;
+  }
+  .legend-item:hover { background: rgba(255,255,255,.04); }
+  .legend-item.disabled { opacity: .3; }
+  .legend-swatch { width: 28px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+  .legend-dist { margin-left: auto; font-family: 'Share Tech Mono', monospace; font-size: .75rem; color: var(--muted); }
+
+  /* ── Map area ── */
+  .map-area {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 1.5rem; overflow: hidden; position: relative;
+  }
+  .map-title { font-size: 1rem; font-weight: 600; letter-spacing: .05em; color: var(--accent); margin-bottom: .8rem; text-transform: uppercase; }
+
+  #svg-container {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  svg#map {
+    max-width: 100%; max-height: 100%;
+    background: #0a0c14;
+    border: 1px solid var(--border);
+  }
+
+  .city-dot { fill: #4a5568; transition: fill .2s; }
+  .city-dot.highlighted { fill: var(--accent); }
+  .city-label { font-family: 'Share Tech Mono', monospace; font-size: 8px; fill: #4a5568; pointer-events: none; }
+
+  .tour-path { fill: none; stroke-linecap: round; stroke-linejoin: round; transition: opacity .3s; }
+
+  .empty-msg {
+    font-family: 'Share Tech Mono', monospace; font-size: .8rem;
+    color: var(--muted); text-align: center; letter-spacing: .1em;
+  }
+
+  /* ── Refresh ── */
+  .refresh-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 998; height: 2px; background: var(--border); }
+  .refresh-fill { height: 100%; background: var(--accent); transition: width .1s linear; }
+
+  /* ── Login overlay ── */
+  #login-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #login-overlay.hidden { display: none; }
+  .login-box {
+    background: var(--surface); border: 1px solid var(--accent);
+    box-shadow: 0 0 40px rgba(0,240,160,.15);
+    padding: 2.5rem 3rem; width: 340px;
+  }
+  .login-box .pre-title { margin-bottom: .5rem; }
+  .login-box h2 { font-size: 1.8rem; font-weight: 800; text-transform: uppercase; margin-bottom: 1.5rem; }
+  .login-box h2 span { color: var(--accent); }
+  .login-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Share Tech Mono', monospace;
+    font-size: .9rem; padding: .6rem .8rem; margin-bottom: 1rem;
+    outline: none; transition: border-color .2s;
+  }
+  .login-input:focus { border-color: var(--accent); }
+  .login-btn {
+    width: 100%; background: var(--accent); color: var(--bg);
+    border: none; font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .1em; padding: .7rem; cursor: pointer;
+    transition: opacity .2s;
+  }
+  .login-btn:hover { opacity: .85; }
+  .login-error { color: var(--accent2, #ff4e6a); font-size: .8rem; margin-top: .5rem; font-family: 'Share Tech Mono', monospace; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="pre-title">⬡ TSP Genetic Challenge</div>
+    <h1>Visua<span>lisation</span></h1>
+  </div>
+  <a href="/" class="back-link">← Leaderboard</a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="instance-list" id="instance-list"></div>
+    <div class="legend">
+      <div class="legend-title">Top 5 — cliquer pour masquer</div>
+      <div id="legend-items"></div>
+    </div>
+  </aside>
+
+  <div class="map-area">
+    <div class="map-title" id="map-title">Sélectionnez une instance</div>
+    <div id="svg-container">
+      <div class="empty-msg">← Choisissez une instance</div>
+    </div>
+  </div>
+</div>
+
+<div id="login-overlay">
+  <div class="login-box">
+    <div class="pre-title">⬡ Accès restreint</div>
+    <h2>Visua<span>lisation</span></h2>
+    <input class="login-input" id="pwd-input" type="password" placeholder="Mot de passe admin" autofocus>
+    <button class="login-btn" onclick="doLogin()">Accéder</button>
+    <div class="login-error" id="login-error">Mot de passe incorrect.</div>
+  </div>
+</div>
+
+<div class="refresh-bar"><div class="refresh-fill" id="fill"></div></div>
+
+<script>
+function showLogin() {
+  document.getElementById('login-overlay').classList.remove('hidden');
+}
+
+function hideLogin() {
+  document.getElementById('login-overlay').classList.add('hidden');
+}
+
+async function doLogin() {
+  const pwd = document.getElementById('pwd-input').value;
+  const res = await fetch('/viz/data', {
+    headers: { 'Authorization': `Bearer ${pwd}` }
+  });
+  if (res.status === 403) {
+    document.getElementById('login-error').style.display = 'block';
+    return;
+  }
+  sessionStorage.setItem('viz_token', pwd);
+  hideLogin();
+  tick();
+}
+
+// Permettre validation avec Entrée
+document.getElementById('pwd-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+// Vérifier si déjà authentifié
+if (!sessionStorage.getItem('viz_token')) showLogin();
+
+const COLORS = ['#ffd700','#a0c8ff','#ff8c42','#c084fc','#4ade80'];
+const RANK_LABELS = ['① 1er','② 2e','③ 3e','④ 4e','⑤ 5e'];
+const STROKE_W = [2.5, 2, 1.8, 1.5, 1.5];
+const OPACITY  = [1, .85, .75, .65, .6];
+const REFRESH_MS = 8000;
+
+// Bornes géographiques France métropolitaine
+const LON_MIN = -5.1, LON_MAX = 9.6;
+const LAT_MIN = 42.2, LAT_MAX = 51.1;
+
+// SVG dimensions
+const SVG_W = 520, SVG_H = 560;
+const PAD = 30;
+
+let data = {};
+let currentInstance = null;
+let visibility = [true, true, true, true, true];
+let fillTimer = null;
+
+// ── Projection lon/lat → SVG ──────────────────────────────────────────────────
+function project(lon, lat) {
+  // Projection Mercator simplifiée
+  const x = PAD + (lon - LON_MIN) / (LON_MAX - LON_MIN) * (SVG_W - 2*PAD);
+  const latRad = lat * Math.PI / 180;
+  const latMinRad = LAT_MIN * Math.PI / 180;
+  const latMaxRad = LAT_MAX * Math.PI / 180;
+  const mercY    = Math.log(Math.tan(Math.PI/4 + latRad/2));
+  const mercYMin = Math.log(Math.tan(Math.PI/4 + latMinRad/2));
+  const mercYMax = Math.log(Math.tan(Math.PI/4 + latMaxRad/2));
+  const y = PAD + (1 - (mercY - mercYMin) / (mercYMax - mercYMin)) * (SVG_H - 2*PAD);
+  return [x, y];
+}
+
+// ── Contour SVG France (polygone simplifié) ───────────────────────────────────
+const FRANCE_OUTLINE = [[7.61588,47.59316],[7.56548,47.60705],[7.52948,47.67302],[7.54028,47.77371],[7.59428,47.90564],[7.60868,48.00286],[7.58348,48.06362],[7.61588,48.15736],[7.70588,48.28062],[7.76348,48.41082],[7.79588,48.54623],[7.83908,48.6365],[7.92188,48.699],[8.12348,48.8726],[8.14148,48.88648],[8.13428,48.97328],[8.08028,48.98544],[8.00108,49.01148],[7.79948,49.04272],[7.61228,49.06182],[7.52588,49.08612],[7.45027,49.15209],[7.40347,49.15383],[7.31347,49.12952],[7.19827,49.1139],[7.11907,49.12779],[7.06507,49.12432],[7.03627,49.11216],[7.02187,49.12258],[7.00027,49.17987],[6.95707,49.19549],[6.89227,49.20764],[6.84907,49.20244],[6.82027,49.17466],[6.77707,49.15383],[6.73387,49.16077],[6.60787,49.29097],[6.57547,49.32049],[6.56467,49.34653],[6.53587,49.39513],[6.45666,49.44201],[6.38106,49.45763],[6.34506,49.45242],[6.27666,49.47673],[6.24066,49.49409],[6.17946,49.49929],[6.11826,49.48541],[6.07506,49.45416],[6.01026,49.44548],[5.95986,49.45416],[5.92746,49.47673],[5.90226,49.49061],[5.82306,49.5045],[5.79066,49.53749],[5.71146,49.53922],[5.61066,49.52881],[5.54226,49.51145],[5.50626,49.51145],[5.43425,49.55485],[5.35505,49.61908],[5.30105,49.65033],[5.27945,49.6781],[5.21465,49.68852],[5.12465,49.7215],[5.05985,49.75622],[5.00585,49.77879],[4.93025,49.78921],[4.86905,49.78747],[4.84745,49.84649],[4.84025,49.9142],[4.78985,49.95933],[4.86185,50.13641],[4.81865,50.15377],[4.77185,50.13988],[4.70705,50.09648],[4.67465,50.04613],[4.65665,50.00273],[4.54505,49.96107],[4.36864,49.94545],[4.17784,49.96107],[4.14904,49.97149],[4.13824,49.98364],[4.13824,49.99926],[4.14904,50.02357],[4.18504,50.05308],[4.19224,50.09474],[4.15624,50.12946],[4.13464,50.14335],[4.14544,50.17807],[4.17064,50.22147],[4.17424,50.24578],[4.04464,50.32216],[3.95104,50.33605],[3.85744,50.33778],[3.78904,50.34646],[3.74944,50.34299],[3.72064,50.32216],[3.68824,50.30654],[3.66664,50.32563],[3.62704,50.45757],[3.59464,50.47666],[3.47583,50.49923],[3.31743,50.50791],[3.27423,50.53222],[3.24903,50.59124],[3.23463,50.66242],[3.18063,50.73186],[3.15543,50.74922],[3.10863,50.77873],[3.02223,50.76658],[2.92143,50.72665],[2.86383,50.71623],[2.83863,50.71102],[2.75943,50.75095],[2.66943,50.81171],[2.59743,50.87594],[2.57943,50.9124],[2.60103,50.9558],[2.57583,50.98878],[2.53623,51.04954],[2.52543,51.09642],[2.44622,51.0669],[1.91342,50.99052],[1.76942,50.93497],[1.67222,50.88462],[1.61102,50.81866],[1.57862,50.7388],[1.54982,50.29438],[1.59302,50.25272],[1.54982,50.23015],[1.51382,50.20585],[1.40581,50.0878],[1.24381,49.99753],[0.92341,49.91073],[0.61741,49.86212],[0.1854,49.70241],[0.1278,49.60172],[0.1098,49.55832],[0.1278,49.50797],[0.279,49.46284],[0.441,49.47325],[0.4158,49.44895],[0.135,49.40208],[-0.0126,49.3309],[-0.1638,49.29618],[-0.52021,49.35521],[-0.76501,49.36041],[-0.95941,49.3934],[-1.13941,49.38819],[-1.19341,49.44548],[-1.23301,49.49409],[-1.26541,49.59825],[-1.25821,49.67984],[-1.36621,49.70761],[-1.58942,49.66769],[-1.70462,49.68157],[-1.85582,49.68331],[-1.87382,49.63123],[-1.87022,49.59477],[-1.81262,49.49061],[-1.69022,49.31354],[-1.58222,49.20244],[-1.56422,48.80489],[-1.48141,48.69726],[-1.37701,48.65212],[-1.43821,48.64171],[-1.82342,48.63129],[-1.85222,48.66948],[-1.90622,48.69726],[-1.97462,48.63476],[-2.00342,48.58268],[-2.07902,48.64518],[-2.44622,48.64865],[-2.69103,48.53755],[-2.79183,48.60178],[-3.00423,48.791],[-3.23103,48.84135],[-3.47223,48.81357],[-3.54424,48.76496],[-3.71344,48.71115],[-3.85744,48.69552],[-4.05904,48.70768],[-4.53065,48.61914],[-4.72145,48.53928],[-4.76105,48.45075],[-4.75025,48.41082],[-4.71785,48.36395],[-4.58465,48.357],[-4.52345,48.37263],[-4.39384,48.36742],[-4.36504,48.357],[-4.30024,48.34659],[-4.24264,48.30319],[-4.40464,48.29277],[-4.49824,48.29972],[-4.53065,48.31013],[-4.57745,48.2893],[-4.54505,48.24764],[-4.51265,48.23028],[-4.43344,48.21812],[-4.32904,48.16951],[-4.37944,48.12959],[-4.51265,48.0966],[-4.62785,48.08619],[-4.67825,48.03931],[-4.42624,47.96814],[-4.37584,47.87787],[-4.31104,47.82231],[-4.22464,47.81016],[-4.06984,47.84835],[-3.90064,47.83794],[-3.50824,47.75287],[-3.44343,47.71121],[-3.39663,47.71989],[-3.32823,47.71295],[-3.26343,47.68517],[-3.22023,47.69385],[-3.15903,47.69385],[-3.06543,47.62094],[-2.96463,47.60184],[-2.86023,47.61399],[-2.78823,47.62615],[-2.73423,47.60184],[-2.79543,47.53761],[-2.77023,47.51331],[-2.66583,47.52546],[-2.55423,47.52719],[-2.48222,47.51157],[-2.42822,47.47164],[-2.47502,47.41262],[-2.52903,47.38137],[-2.50383,47.31193],[-2.43542,47.2911],[-2.35262,47.27895],[-1.97462,47.31019],[-1.74422,47.21645],[-1.81982,47.22513],[-1.92062,47.25985],[-2.02862,47.27374],[-2.10782,47.26332],[-2.14742,47.22339],[-2.19782,47.16263],[-2.14382,47.12618],[-2.08262,47.11229],[-2.01782,47.03764],[-2.08982,46.92133],[-2.09342,46.86578],[-2.06102,46.81022],[-1.92062,46.68523],[-1.78742,46.5151],[-1.39141,46.35018],[-1.31221,46.32762],[-1.24021,46.32414],[-1.14661,46.31199],[-1.13221,46.25297],[-1.13581,46.20436],[-1.10341,45.92486],[-1.06741,45.80508],[-1.04221,45.77209],[-1.03141,45.74085],[-1.11421,45.76862],[-1.21141,45.77036],[-1.19701,45.71481],[-1.16821,45.68529],[-0.88021,45.53773],[-0.79021,45.46829],[-0.73261,45.38497],[-0.64261,45.08984],[-0.58141,45.05165],[-0.54901,45.00131],[-0.63541,45.04644],[-0.68941,45.09332],[-0.76501,45.31379],[-0.82621,45.38149],[-0.94141,45.45788],[-1.08181,45.53253],[-1.15021,45.3433],[-1.18981,45.16102],[-1.24381,44.66626],[-1.21861,44.68709],[-1.20061,44.72702],[-1.15381,44.76348],[-1.07821,44.69056],[-1.17181,44.66105],[-1.24381,44.56036],[-1.34461,44.02047],[-1.48501,43.5639],[-1.63262,43.43717],[-1.79462,43.40766],[-1.79102,43.37294],[-1.75502,43.32433],[-1.71182,43.30697],[-1.62542,43.28267],[-1.56062,43.27919],[-1.47061,43.26704],[-1.40941,43.23927],[-1.40581,43.1976],[-1.42381,43.14899],[-1.45981,43.10559],[-1.48141,43.07087],[-1.45981,43.05178],[-1.42741,43.03615],[-1.39501,43.03268],[-1.36981,43.03789],[-1.35181,43.06393],[-1.31941,43.09691],[-1.30141,43.10038],[-1.30141,43.08302],[-1.28701,43.06046],[-1.17541,43.02053],[-0.93421,42.94935],[-0.84061,42.94762],[-0.76141,42.93894],[-0.73981,42.90942],[-0.58501,42.79832],[-0.54901,42.80179],[-0.4806,42.80006],[-0.3978,42.80874],[-0.3402,42.82957],[-0.3006,42.8261],[-0.2574,42.80353],[-0.207,42.78617],[-0.1386,42.74971],[-0.081,42.70458],[-0.0414,42.68895],[0.1998,42.7202],[0.2538,42.69242],[0.3114,42.69242],[0.3762,42.69937],[0.51661,42.68548],[0.63181,42.68895],[0.64261,42.7011],[0.65341,42.80006],[0.67141,42.83651],[0.69661,42.84519],[0.76501,42.83825],[1.00981,42.77922],[1.11061,42.74277],[1.20781,42.71326],[1.29421,42.70978],[1.34821,42.69069],[1.42741,42.59521],[1.45981,42.62125],[1.50302,42.64208],[1.56782,42.63514],[1.70822,42.60389],[1.74062,42.57611],[1.74062,42.55702],[1.71542,42.52577],[1.70462,42.5032],[1.85942,42.45633],[1.92782,42.42682],[1.95302,42.3921],[1.98542,42.35911],[2.03222,42.3539],[2.09702,42.38689],[2.20142,42.42161],[2.37422,42.39036],[2.56863,42.34522],[2.65143,42.34002],[2.65503,42.36258],[2.66943,42.39383],[2.70183,42.40772],[2.74863,42.41293],[2.81703,42.42855],[2.89263,42.45633],[2.96823,42.46674],[3.05103,42.44765],[3.15183,42.43029],[3.21303,42.43029],[3.19863,42.46154],[3.09063,42.59174],[3.04383,42.83825],[3.05103,42.91463],[3.16263,43.08129],[3.25983,43.19239],[3.78544,43.46147],[3.86104,43.51703],[3.91144,43.5639],[4.05184,43.59341],[4.07344,43.58126],[4.11304,43.5639],[4.16344,43.50314],[4.22464,43.47883],[4.37584,43.45627],[4.40824,43.44759],[4.62785,43.38683],[4.71065,43.37294],[4.78985,43.37815],[4.78625,43.40071],[4.80785,43.40592],[4.84385,43.39377],[4.87265,43.41113],[4.91225,43.42675],[4.97705,43.42675],[5.05985,43.44411],[5.05985,43.40592],[5.07425,43.36599],[5.12105,43.34863],[5.20025,43.35211],[5.31905,43.34516],[5.40545,43.22885],[5.67186,43.1785],[5.80866,43.09865],[6.03186,43.10038],[6.11466,43.07261],[6.30546,43.13858],[6.49266,43.16982],[6.57187,43.19934],[6.65827,43.26183],[6.68707,43.33475],[6.71587,43.37294],[6.86347,43.43891],[7.18027,43.65938],[7.26307,43.69583],[7.37827,43.73229],[7.38187,43.75312],[7.39627,43.76527],[7.41427,43.77048],[7.43587,43.7618],[7.43947,43.74965],[7.49347,43.76701],[7.48987,43.82256],[7.48267,43.86423],[7.52228,43.9111],[7.59068,43.96491],[7.65188,44.03435],[7.67708,44.08296],[7.66628,44.11595],[7.63748,44.16455],[7.59788,44.16803],[7.37107,44.1281],[7.31707,44.13851],[7.14787,44.20101],[6.96787,44.28087],[6.89947,44.33642],[6.87427,44.39197],[6.89227,44.42843],[6.87787,44.46315],[6.84187,44.51002],[6.87427,44.56384],[6.93187,44.63154],[6.96067,44.67668],[7.00747,44.68883],[7.02907,44.7166],[6.99307,44.82771],[6.97147,44.84507],[6.93907,44.85896],[6.88867,44.86069],[6.80227,44.88326],[6.73747,44.92145],[6.72307,44.97353],[6.69067,45.02214],[6.63307,45.06901],[6.62947,45.11762],[6.69067,45.14366],[6.78067,45.1454],[6.84187,45.13498],[6.98227,45.21484],[7.03267,45.22178],[7.07947,45.23914],[7.11547,45.34851],[7.14787,45.38149],[7.15507,45.40059],[7.12627,45.42316],[7.01467,45.50128],[6.96067,45.58113],[6.88147,45.66967],[6.80587,45.7096],[6.79147,45.74085],[6.78787,45.78077],[6.80587,45.81376],[6.93907,45.86757],[7.02187,45.9266],[7.00387,45.95958],[6.95347,46.01687],[6.89587,46.05159],[6.85627,46.08978],[6.80587,46.13145],[6.77347,46.16443],[6.81667,46.27554],[6.78427,46.31373],[6.76627,46.36928],[6.77707,46.40747],[6.75907,46.41615],[6.57907,46.43698],[6.42786,46.43004],[6.32346,46.39358],[6.23346,46.33282],[6.22266,46.31894],[6.22986,46.30852],[6.27306,46.25297],[6.20106,46.19221],[6.08586,46.14707],[6.00666,46.14186],[5.97066,46.15054],[5.97066,46.21477],[6.03546,46.23734],[6.09666,46.27901],[6.11466,46.33803],[6.12186,46.37796],[6.06066,46.4283],[6.06786,46.45782],[6.10746,46.51684],[6.12906,46.56718],[6.16146,46.61058],[6.28386,46.6835],[6.40986,46.75467],[6.42786,46.83279],[6.43866,46.92654],[6.45666,46.9491],[6.62587,47.00466],[6.66547,47.02722],[6.68707,47.05847],[6.82027,47.16263],[6.95347,47.26679],[6.97867,47.30151],[7.00027,47.32235],[7.00027,47.33971],[6.98587,47.35186],[6.92107,47.36054],[6.89947,47.39352],[6.96787,47.45255],[7.05427,47.489],[7.13707,47.489],[7.16947,47.47338],[7.16587,47.45428],[7.20187,47.43345],[7.26667,47.42651],[7.34227,47.43345],[7.42147,47.45602],[7.46827,47.5081],[7.49347,47.54803],[7.61588,47.59316]];
+
+function buildSVG(inst) {
+  const cities = inst.cities;
+  const labels = inst.labels || [];
+  const top5   = inst.top5 || [];
+  const geo    = inst.geographic;
+
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("id", "map");
+  svg.setAttribute("viewBox", `0 0 ${SVG_W} ${SVG_H}`);
+  svg.setAttribute("xmlns", ns);
+
+  // Contour France (instances géographiques uniquement)
+  if (geo) {
+    const pts = FRANCE_OUTLINE.map(([lon, lat]) => project(lon, lat).join(",")).join(" ");
+    const poly = document.createElementNS(ns, "polygon");
+    poly.setAttribute("points", pts);
+    poly.setAttribute("fill", "rgba(255,255,255,0.02)");
+    poly.setAttribute("stroke", "#3a4560");
+    poly.setAttribute("stroke-width", "1");
+    svg.appendChild(poly);
+  }
+
+  // Fonction de projection selon le type d'instance
+  function cityXY(idx) {
+    const c = cities[idx];
+    if (geo) return project(c[0], c[1]);
+    // Instance non-géo : normaliser dans le SVG
+    const xs = cities.map(c => c[0]), ys = cities.map(c => c[1]);
+    const xMin = Math.min(...xs), xMax = Math.max(...xs);
+    const yMin = Math.min(...ys), yMax = Math.max(...ys);
+    const x = PAD + (c[0] - xMin) / (xMax - xMin + 1e-9) * (SVG_W - 2*PAD);
+    const y = PAD + (1 - (c[1] - yMin) / (yMax - yMin + 1e-9)) * (SVG_H - 2*PAD);
+    return [x, y];
+  }
+
+  // Tours (dessinés sous les points)
+  const tourGroup = document.createElementNS(ns, "g");
+  tourGroup.setAttribute("id", "tours");
+  top5.forEach((entry, i) => {
+    if (!entry.tour || entry.tour.length === 0) return;
+    const tour = entry.tour;
+    const pts  = [...tour, tour[0]].map(idx => cityXY(idx).join(",")).join(" ");
+    const path = document.createElementNS(ns, "polyline");
+    path.setAttribute("points", pts);
+    path.setAttribute("class", "tour-path");
+    path.setAttribute("data-rank", i);
+    path.setAttribute("stroke", COLORS[i]);
+    path.setAttribute("stroke-width", STROKE_W[i]);
+    path.setAttribute("opacity", visibility[i] ? OPACITY[i] : 0);
+    tourGroup.appendChild(path);
+  });
+  svg.appendChild(tourGroup);
+
+  // Points des villes
+  const cityGroup = document.createElementNS(ns, "g");
+  cities.forEach((_, idx) => {
+    const [x, y] = cityXY(idx);
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", x); circle.setAttribute("cy", y);
+    circle.setAttribute("r", cities.length > 200 ? 1.5 : cities.length > 50 ? 2 : 3);
+    circle.setAttribute("class", "city-dot");
+    if (labels[idx]) {
+      circle.setAttribute("data-label", labels[idx]);
+      const title = document.createElementNS(ns, "title");
+      title.textContent = labels[idx];
+      circle.appendChild(title);
+    }
+    cityGroup.appendChild(circle);
+
+    // Labels pour les petites instances
+    if (labels[idx] && cities.length <= 20) {
+      const text = document.createElementNS(ns, "text");
+      text.setAttribute("x", x + 4); text.setAttribute("y", y - 4);
+      text.setAttribute("class", "city-label");
+      text.textContent = labels[idx];
+      cityGroup.appendChild(text);
+    }
+  });
+  svg.appendChild(cityGroup);
+
+  return svg;
+}
+
+function renderInstance(iid) {
+  currentInstance = iid;
+  const inst = data[iid];
+  document.getElementById("map-title").textContent = inst.name;
+
+  // Sidebar active
+  document.querySelectorAll(".instance-btn").forEach(b => b.classList.toggle("active", b.dataset.iid === iid));
+
+  // Légende
+  const legendEl = document.getElementById("legend-items");
+  legendEl.innerHTML = "";
+  if (inst.top5.length === 0) {
+    legendEl.innerHTML = '<div class="empty-msg" style="padding:.5rem 0">Aucune soumission</div>';
+  } else {
+    inst.top5.forEach((e, i) => {
+      const item = document.createElement("div");
+      item.className = "legend-item" + (visibility[i] ? "" : " disabled");
+      item.dataset.rank = i;
+      item.innerHTML = `
+        <div class="legend-swatch" style="background:${COLORS[i]}"></div>
+        <span>${RANK_LABELS[i]} — ${e.student_id}</span>
+        <span class="legend-dist">${e.distance}</span>
+      `;
+      item.addEventListener("click", () => toggleTour(i));
+      legendEl.appendChild(item);
+    });
+  }
+
+  // SVG
+  const container = document.getElementById("svg-container");
+  container.innerHTML = "";
+  if (inst.top5.length === 0 || inst.top5.every(e => !e.tour || e.tour.length === 0)) {
+    container.innerHTML = '<div class="empty-msg">Aucun tour disponible pour cette instance</div>';
+    return;
+  }
+  container.appendChild(buildSVG(inst));
+}
+
+function toggleTour(rank) {
+  visibility[rank] = !visibility[rank];
+  // Update SVG paths
+  document.querySelectorAll(`.tour-path[data-rank="${rank}"]`).forEach(p => {
+    p.setAttribute("opacity", visibility[rank] ? OPACITY[rank] : 0);
+  });
+  // Update legend
+  document.querySelectorAll(`.legend-item[data-rank="${rank}"]`).forEach(el => {
+    el.classList.toggle("disabled", !visibility[rank]);
+  });
+}
+
+function buildSidebar() {
+  const list = document.getElementById("instance-list");
+  list.innerHTML = "";
+  for (const [iid, inst] of Object.entries(data)) {
+    const btn = document.createElement("button");
+    btn.className = "instance-btn" + (iid === currentInstance ? " active" : "");
+    btn.dataset.iid = iid;
+    const count = inst.top5.length;
+    btn.innerHTML = `<span class="iname">${inst.name}</span><span class="imeta">${count} soumission${count !== 1 ? "s" : ""}</span>`;
+    btn.addEventListener("click", () => renderInstance(iid));
+    list.appendChild(btn);
+  }
+}
+
+async function fetchData() {
+  const token = sessionStorage.getItem('viz_token');
+  const res = await fetch('/viz/data', {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (res.status === 403) { showLogin(); return; }
+  data = await res.json();
+  buildSidebar();
+  if (currentInstance && data[currentInstance]) {
+    renderInstance(currentInstance);
+  } else if (!currentInstance) {
+    const first = Object.keys(data)[0];
+    if (first) renderInstance(first);
+  }
+}
+
+// ── Progress bar ──────────────────────────────────────────────────────────────
+function startProgressBar() {
+  const fill = document.getElementById("fill");
+  fill.style.width = "0%";
+  let start = null;
+  function step(ts) {
+    if (!start) start = ts;
+    const pct = Math.min(100, ((ts - start) / REFRESH_MS) * 100);
+    fill.style.width = pct + "%";
+    if (pct < 100) fillTimer = requestAnimationFrame(step);
+  }
+  fillTimer = requestAnimationFrame(step);
+}
+
+async function tick() {
+  cancelAnimationFrame(fillTimer);
+  await fetchData();
+  startProgressBar();
+  setTimeout(tick, REFRESH_MS);
+}
+
+tick();
+</script>
+</body>
+</html>

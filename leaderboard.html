@@ -159,7 +159,7 @@
 
   .rank {
     font-family: 'Share Tech Mono', monospace;
-    font-size: .8rem; text-align: center;
+    font-size: 1.2rem; text-align: center;
     font-weight: bold;
   }
   .rank-1 { color: var(--gold);   text-shadow: 0 0 10px rgba(255,215,0,.5); }
@@ -248,14 +248,17 @@
     <h1>Leader<span>board</span></h1>
     <div class="subtitle">Classement en temps réel — Top 5 par instance</div>
   </div>
-  <div class="live-badge">
-    <div class="live-dot"></div>
-    LIVE
+  <div style="display:flex;gap:.8rem;align-items:center">
+    <a href="/viz" target="_blank" style="font-family:'Share Tech Mono',monospace;font-size:.75rem;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:.35rem .75rem;transition:color .2s,border-color .2s;" onmouseover="this.style.color='var(--accent)';this.style.borderColor='var(--accent)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'">🗺 Visualisation</a>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      LIVE
+    </div>
   </div>
 </header>
 
 <main id="grid">
-  <div id="loading-placeholder" style="grid-column:1/-1;...">Chargement…</div>
+  <div class="empty" style="grid-column:1/-1">Chargement…</div>
 </main>
 
 <footer>
@@ -379,7 +382,8 @@ async function fetchAndRender() {
     });
 
     // Remove initial "Chargement…" placeholder (only if cards are now present)
-    document.getElementById('loading-placeholder')?.remove();
+    const placeholder = grid.querySelector('.empty:not(.card .empty)');
+    if (placeholder) placeholder.remove();
 
     document.getElementById('last-update').textContent =
       new Date().toLocaleTimeString('fr-FR');
