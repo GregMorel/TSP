@@ -138,7 +138,7 @@ def get_instance(instance_id: str):
     if instance_id not in INSTANCES:
         raise HTTPException(404, "Instance introuvable")
     inst = INSTANCES[instance_id]
-    return {"instance_id": instance_id, "name": inst["name"], "cities": inst["cities"]}
+    return {"instance_id": instance_id, "name": inst["name"], "cities": inst["cities"], "geographic": inst.get("geographic", True)}
 
 @app.post("/submit")
 def submit(sub: Submission):
