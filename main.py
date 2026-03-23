@@ -92,21 +92,35 @@ def haversine(a, b) -> float:
     h = math.sin(dlat/2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon/2)**2
     return R * 2 * math.asin(math.sqrt(h))
 
-def tour_distance(cities, order) -> float:
+def euclidean(a, b) -> float:
+    """Distance euclidienne entre deux points (x, y)."""
+    return math.sqrt((a[0]-b[0])**2 + (a[1]-b[1])**2)
+
+def dist(instance_id: str, a, b) -> float:
+    """Choisit la métrique selon le type d'instance."""
+    if INSTANCES[instance_id].get("geographic", True):
+        return haversine(a, b)
+    return euclidean(a, b)
+
+def tour_distance(cities, order, geographic=True) -> float:
     n = len(cities)
-    return sum(haversine(cities[order[i]], cities[order[(i+1) % n]]) for i in range(n))
+    if geographic:
+        return sum(haversine(cities[order[i]], cities[order[(i+1) % n]]) for i in range(n))
+    return sum(euclidean(cities[order[i]], cities[order[(i+1) % n]]) for i in range(n))
 
 def validate_solution(instance_id: str, order: list) -> tuple[bool, str, float]:
     if instance_id not in INSTANCES:
         return False, "Instance inconnue", 0.0
-    cities = INSTANCES[instance_id]["cities"]
+    inst = INSTANCES[instance_id]
+    cities = inst["cities"]
     n = len(cities)
     if len(order) != n:
         return False, f"La solution doit contenir {n} villes, reçu {len(order)}", 0.0
     if sorted(order) != list(range(n)):
         return False, "La solution doit contenir chaque indice exactement une fois", 0.0
-    dist = tour_distance(cities, order)
-    return True, "OK", round(dist, 4)
+    geographic = inst.get("geographic", True)
+    d = tour_distance(cities, order, geographic)
+    return True, "OK", round(d, 4)
 
 # ── Modèles ───────────────────────────────────────────────────────────────────
 class Submission(BaseModel):
